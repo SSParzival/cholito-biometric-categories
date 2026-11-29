@@ -1,1 +1,7 @@
 DiegoSalazarMatíasValenzuela_Taller.pdf
+figures/
+__pycache__/
+*.pyc
+.python-version
+.vscode/
+.ipynb_checkpoints/
