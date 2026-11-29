@@ -6,7 +6,8 @@ import os
 import sys
 import traceback
 
-asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 NOTEBOOK_ORDER = [
     "procesamiento_inicial.ipynb",
@@ -15,9 +16,11 @@ NOTEBOOK_ORDER = [
     "topic-modeling-1.ipynb",
     "topic-modeling-2.ipynb",
     "topic-modeling-3.ipynb",
+    "topic-modeling-4.ipynb",
+    "time-analysis.ipynb",
 ]
 
-NOTEBOOK_DIR = ""
+NOTEBOOK_DIR = os.path.dirname(os.path.abspath(__file__))
 
 TIMEOUT = 900
 
