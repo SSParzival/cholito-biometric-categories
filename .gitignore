@@ -1,5 +1,5 @@
-DiegoSalazarMatíasValenzuela_Taller.pdf
-figures/
+figures/*
+!figures/README.md
 __pycache__/
 *.pyc
 .python-version
