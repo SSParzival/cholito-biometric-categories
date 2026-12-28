@@ -50,7 +50,7 @@ Each workbook contains three sheets: `Aviso` (transcribed text and coded variabl
 2. **Multi-child notices vs. identifier collisions:** Two notices describe two children in the same text (`id_aviso` `123` and `206`) and are intentionally stored as two child records sharing one notice ID (**593 child records across 591 unique notices**). Two accidental ID collisions between distinct notices in the source workbooks were reassigned deterministically in `Notebooks/procesamiento_inicial.ipynb`: `id_aviso 358` (*Peta*, `1857-12-22`) → `633` and `id_aviso 598` (*Felipe Rodriguez*, `1869-02-11`) → `634`, together with their matching `FuentesPorAviso` entries.
 3. **Date typo corrections:** Three `1968` century typos in `cholitos_5.xlsx` (`Fuente` sheet) were corrected to `1868` in `df_fuentes.csv`.
 4. **Raw text preservation:** `texto_original` is never lowercased, accent-stripped, or fuzzy-merged, ensuring faithful input for NER, TF-IDF, and topic modelling.
-5. **No separate republication texts:** Later printings of a repeated notice were logged by edition and page only; full texts of repeated versions were not archived separately.
+5. **Repeated notices and transcription rule:** For every repeated notice, the text of its earliest appearance (`primera_fecha`) was always transcribed; later printings were logged by edition and page only, and their full texts were not archived separately.
 
 ## 3. Schema of `df_avisos_cholitos.csv`
 
