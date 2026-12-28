@@ -1,90 +1,132 @@
-# Procesamiento de avisos de fuga de "cholitos"
+# *“Se ha perdido un cholito”: The Analogue Origins of Biometric Categories in Runaway Advertisements for Indigenous Child Servants (Lima, 1841–1869)*
 
-Notebooks for the project *"Se ha perdido un cholito": construcción de categorías biométricas a partir de los "avisos de fuga" (Lima)*. The project turns 19th-century newspaper notices about runaway or lost indigenous and mestizo children ("cholitos") into a structured dataset, then studies how those notices described, identified and classified children's bodies.
+Computational pipeline, structured historical dataset, and documentation accompanying the research paper *“Se ha perdido un cholito”: The Analogue Origins of Biometric Categories in Runaway Advertisements for Indigenous Child Servants (Lima, 1841–1869)*.
 
-## Objective
+The repository consolidates transcribed and manually coded 19th-century *avisos de fuga* (runaway notices) published in Lima’s newspaper *El Comercio* (1841–1869), normalises free-text physical and clothing descriptions into comparable macro-categories, applies Spanish natural language processing and topic modelling, and evaluates attribute coverage across decades, seasons, and publication frequency.
 
-1. Consolidate the notices transcribed and annotated by the team into one clean table, with one row per notice.
-2. Group the free-text descriptions of each physical trait (height, build, face, skin colour, hair, clothing...) into comparable macro-categories.
-3. Describe the vocabulary of the corpus with NER, lemmatisation, TF-IDF and topic models.
-4. Measure how often each trait is described, and how that coverage changes by decade, season and number of times a notice was republished.
+> **Content and Ethical Note.** The historical notices preserved here document coerced child domestic labour and contain harsh, pejorative, and racialised terminology (for example, *cholo/china*, *ñata*, *bocona*, *jetona*, *hocicona*). Those terms are retained solely as objects of historical and computational analysis. All individuals named in the notices lived in the 19th century; no living persons are identified.
 
-The results describe how the notices represented children, not the children themselves: the categories ("cholo", "indio", "mestizo", "trigueño") record the social hierarchies of the people who wrote the notices.
+## Repository Structure
 
-## Data
+| Path | Description | Documentation |
+|---|---|---|
+| [`data/`](data/) | Five anonymized source workbooks, cleaned CSV tables, lemmatised texts, serialized NLP matrices, coverage outputs, and raw-to-macro mapping PDF | [`data/README.md`](data/README.md) |
+| [`Notebooks/`](Notebooks/) | Eight sequential Jupyter notebooks and the cross-platform runner (`run_ipynb.py`) | [`Notebooks/README.md`](Notebooks/README.md) |
+| [`figures/`](figures/) | High-resolution (300 DPI) figures generated locally when running the pipeline (ignored by Git except its README) | [`figures/README.md`](figures/README.md) |
+| [`requirements.txt`](requirements.txt) | Tested Python package versions | See [Reproducing the Results](#reproducing-the-results) |
+| [`Propuesta de mapeo de columnas.pdf`](Propuesta%20de%20mapeo%20de%20columnas.pdf) | Illustrative raw-to-macro category mapping reference (38 pages) | [`data/README.md`](data/README.md) |
+| [`LICENSE`](LICENSE) | Dual open license: MIT (code) and CC BY 4.0 (dataset and documentation) | See [License](#license) |
 
-| File | Content |
+## Dataset Overview
+
+| Artifact | Scope |
 |---|---|
-| `data/cholitos_1.xlsx` … `cholitos_5.xlsx` | Source workbooks, one per annotator. Sheets: `Aviso` (notice text and coded traits), `Fuente` (edition, page, date), `FuentesPorAviso` (each publication of a notice). |
-| `data/df_avisos_cholitos.csv` | Clean table: 593 coded child records from 591 unique notices (`id_aviso` 123 and 206 each contain two children from the same notice text), first published between 1841-08-14 and 1869-12-24, with raw traits, macro-categories and numeric codes. |
-| `data/df_fuentes.csv`, `data/df_fuentes_por_aviso.csv` | 1,228 newspaper editions/pages (1839-08-09 to 1869-12-24, correcting three `1968` century typos to `1868`) and 1,199 notice–publication links (1,195 unique tuples). |
-| `data/lemmas_individual/`, `data/df_avisos_cholitos-lemmatized.txt` | Lemmatised text, one file per record and one for the whole corpus. |
-| `data/avisos-tfidf.pkl`, `data/w2v-model.bin` | TF-IDF matrix (593 × 2,859) and Word2Vec model (362 terms, `sg=1`, `min_count=10`) used by the topic-modelling notebooks. |
-| `data/cobertura_*.csv`, `data/resumen_cobertura.csv`, `data/comparacion_pub.csv` | Coverage tables by decade, season, year-season, and publication-frequency group (`1–3` vs `4–13` publications) from `time-analysis.ipynb`. |
-| `Propuesta de mapeo de columnas.pdf` | Proposed mapping from raw descriptions to macro-categories. |
+| `data/df_avisos_cholitos.csv` | **593 coded child records** drawn from **591 unique notices** (first published `1841-08-14` to `1869-12-24`; two notices describe two children each in the same text). Contains 42 source variables, numeric age (`edad_num`), 12 macro-categories (`*_macro`), and numeric encodings (`*_macro_num`). |
+| `data/df_fuentes.csv` | **1,228 newspaper edition/page entries** (`1839-08-09` to `1869-12-24`, with three `1968` century typos corrected to `1868`). |
+| `data/df_fuentes_por_aviso.csv` | **1,199 notice–publication links** (`1,195` unique `(id_aviso, edition, page)` tuples). |
+| Decade distribution | `1840s`: **82** records · `1850s`: **398** records (396 unique notices) · `1860s`: **113** records. |
 
-### Content note
+For the complete variable dictionary, screening counts (636 initial rows → 95 flagged cases reviewed → 42 excluded and 1 lacking a date → 593 retained), and documented inter-coder variation, see [`data/README.md`](data/README.md).
 
-These historical notices (Lima, 1841–1869) document coerced child domestic labour and contain harsh, pejorative, and racialised terminology (*cholo/china*, *ñata*, *bocona*, *jetona*, etc.). Those terms are preserved strictly as objects of historical and computational analysis. All named individuals lived in the 19th century; no living persons are identified.
+## Computational Pipeline
 
-## Methodology
+The pipeline executes sequentially via `Notebooks/run_ipynb.py`:
 
-The notebooks run in this order (`Notebooks/run_ipynb.py` executes them in sequence):
+| Step | Notebook | Summary |
+|---|---|---|
+| 1 | `procesamiento_inicial.ipynb` | Consolidates the five workbooks, resolves ID collisions (`358` → `633`, `598` → `634`), fixes century typos (`1968` → `1868`), removes excluded records, normalises text (leaving `texto_original` unaltered), maps all 13 analytical variables, computes binary presence/absence (`phi`) correlations and chi-square tests, and exports CSVs, PDF summary, and figures. |
+| 2 | `ner.ipynb` | Lemmatises `texto_original` with spaCy `es_core_news_md`, extracts `PER`/`LOC` entities and POS frequencies, and inspects keyword collocations. |
+| 3 | `tf-idf.ipynb` | Builds the TF-IDF document–term matrix (`593 × 2,859`), serializes `data/avisos-tfidf.pkl`, and exports Altair term-weight charts. |
+| 4 | `topic-modeling-1.ipynb` | Prepares `training.txt` for optional MALLET LDA training (runs only if `MALLET_PATH` or `mallet` is available). |
+| 5 | `topic-modeling-2.ipynb` | Fits an exploratory NMF model (`k = 10`, `init="nndsvd"`, `random_state=340`) and exports per-topic term-weight figures. |
+| 6 | `topic-modeling-3.ipynb` | Evaluates NMF for `k = 4…15` using TC-W2V coherence over a corpus Skip-Gram Word2Vec model (`sg=1`, `min_count=10`, `seed=1`). |
+| 7 | `topic-modeling-4.ipynb` | Fits baseline LSA (`random_seed=4`) and LDA (`random_state=0`) models with `k = 5` for qualitative comparison. |
+| 8 | `time-analysis.ipynb` | Computes and exports coverage tables and heatmaps by decade, year, southern-hemisphere season, and publication frequency (`1–3` vs. `4–13`). |
 
-| Notebook | What it does |
-|---|---|
-| `procesamiento_inicial.ipynb` | Merges the five workbooks, resolves two accidental `id_aviso` collisions (`358` → `633`, `598` → `634`), removes the 42 excluded IDs and 1 row missing `primera_fecha`, normalises null values, dates and text across both `object` and pandas 3 `str` columns (leaving `texto_original` untouched), maps all 13 analytical variables to macro-categories/numeric age, computes a binary presence/absence (phi) correlation matrix and chi-square tests, and exports the CSVs plus a PDF of unique values. |
-| `ner.ipynb` | spaCy `es_core_news_md`: lemmatisation, named entities (people, places), most frequent adjectives, nouns and verbs, and the words next to keywords such as *cholito*, *pequeño* or *amarillo*. |
-| `tf-idf.ipynb` | TF-IDF over the lemmatised notices (Spanish stop words, accents removed); top terms overall and per notice. |
-| `topic-modeling-1.ipynb` | Builds the MALLET training file. Training only runs if MALLET is installed (`MALLET_PATH` or `mallet` on `PATH`). |
-| `topic-modeling-2.ipynb` | NMF with k = 10 over the TF-IDF matrix: top terms and most representative notices per topic. |
-| `topic-modeling-3.ipynb` | NMF (`init="nndsvd"`, `max_iter=100000`, `random_state=340`) for k = 4…15, scored by TC-W2V topic coherence (mean pairwise cosine similarity of top-10 terms in a Skip-Gram Word2Vec model trained on the corpus). |
-| `topic-modeling-4.ipynb` | LSA and LDA (gensim) with 5 topics, for comparison. |
-| `time-analysis.ipynb` | Coverage of each trait by decade (`1840s` n=82, `1850s` n=398, `1860s` n=113), year, southern-hemisphere season and publication-frequency group (`1–3` n=541 vs `4–13` n=52). |
+Detailed inputs, outputs, parameters, and seeds are documented in [`Notebooks/README.md`](Notebooks/README.md).
 
-Figures are written to `figures/<notebook>/` at 300 DPI when the notebooks run.
+## Summary of Key Findings
 
-## Results
+Proportions below are computed over the records with a valid (non-null, mapped) value for each trait:
 
-Shares below are computed over the records where each trait is described (non-null and mapped):
+- **Age (`edad_num`):** recorded in **92.2%** of records (547/593); median **10.5** years, mean **10.54**, mode **10.0** (54/547, 9.9%); 14.4% aged 7 or younger (79/547) and 0.7% aged 20 or older (4/547).
+- **Skin colour / racialised descriptor (`color_piel_macro`):** recorded in **71.3%** of records (423/593). Among those 423 records: *Cholos/Chinas* **57.4%** (243/423; 41.0% of the full corpus), *Mestizos* **12.8%** (54/423), *Trigueños/Tostados* **10.9%** (46/423), *Indígena* **9.2%** (39/423), and *Peruanos* **4.0%** (17/423).
+- **Other bodily and clothing traits:** *Bajo / Pequeño* accounts for **70.8%** of height descriptions (75/106); *Grueso / Gordo / Robusto* for **62.8%** of body build (98/156); *Forma geométrica / estructura* for **75.9%** of face shape (170/224); short, cut, or shaved hair for **81.2%** of hair length (78/96). Shirt (247/593, 41.7%) and trousers (210/593, 35.4%) are the most frequent garments.
+- **Temporal coverage:** Age remains stable across all three decades (`1840s`: 76/82, 92.7%; `1850s`: 367/398, 92.2%; `1860s`: 104/113, 92.0%). Physical and clothing coverage remain broadly comparable across decades, whereas `color_piel_macro` falls from 91.5% (75/82) in the 1840s and 78.9% (314/398) in the 1850s to 30.1% (34/113) in the 1860s. Post-hoc audits show this drop largely reflects differing coding conventions across the five anonymized annotators (when *chol\*/chin\** appeared in the source text, Coders 1–4 entered a matching label in `color_piel` in 47.2%–97.8% of records, compared with 0.0% for Coder 5, who coded all 1860s notices).
+- **Publication frequency (`1–3` n = 541 vs. `4–13` n = 52):** Coverage does not uniformly decline among more frequently republished records (for example, eyes 25.9% vs. 36.5%, mouth 11.6% vs. 25.0%, face 37.3% vs. 42.3%, shirt 41.4% vs. 44.2%; mean notice length 84.5 vs. 102.6 words). Only skin colour is markedly lower (72.5% vs. 59.6%), and 28 of the 52 records in the `4–13` group belong to the 1860s coding block.
+- **Pairwise presence/absence (`phi`) correlations:** Across the 13 analytical variables (78 pairs), **85.9%** satisfy `|φ| < 0.20` (maximum `|φ| = 0.408` for nose–mouth). The 11 pairs with `|φ| ≥ 0.20` cluster within facial traits, height–build (`0.321`), build–face (`0.245`), and shirt–trousers (`0.361`).
+- **Topic modelling:** NMF with `k = 5` yields the highest TC-W2V coherence (**0.7962**) across `k = 4…15`, separating police regulations (*casa, policía, reglamento*), republication notes (*comercio, repetir* and month names), contact/reward formulas (*dar, razón, imprenta, paradero, gratificación*), facial features (*ojo, cara, nariz, boca*), and clothing (*pantalón, azul, color, sombrero, camisa*).
 
-- **Height (`estatura_macro`):** 70.8% *Bajo / Pequeño* (75/106).
-- **Build (`complexion_macro`):** 62.8% *Grueso / Gordo / Robusto* (98/156).
-- **Skin colour / group (`color_piel_macro`):** recorded in 71.3% of records (423/593); among those, *Cholos/Chinas* 57.4% (243/423; 41.0% of the full corpus), *Mestizos* 12.8% (54/423), *Trigueños/Tostados* 10.9% (46/423), *Indígena* 9.2% (39/423), and *Peruanos* 4.0% (17/423). Note that coding conventions for the label *cholito/a* varied sharply across the five annotators, especially in the 1860s (`cholitos_5.xlsx`).
-- **Age (`edad_num`):** 547/593 records (92.2%), median 10.5 years, mean 10.54, mode 10.0 (54/547, 9.9%); 14.4% are 7 or younger (79/547) and 0.7% are 20 or older (4/547).
-- **Face and hair:** *Forma geométrica / estructura* is the modal face descriptor (170/224, 75.9%). Short, cut or shaved hair represents 81.2% of records specifying hair length (78/96).
-- **Clothing:** Shirt (247/593, 41.7%) and trousers (210/593, 35.4%) appear frequently overall; *Camisa* (90/247, 36.4%) and *Azul* (39/210, 18.6%) are their modal categories.
-- **Temporal coverage:** Age is consistently above 92% in every decade (1840s: 76/82, 92.7%; 1850s: 367/398, 92.2%; 1860s: 104/113, 92.0%). Skin colour drops from 91.5% (75/82) in the 1840s and 78.9% (314/398) in the 1850s to 30.1% (34/113) in the 1860s, largely reflecting annotator differences in `cholitos_5.xlsx`. Mean coverage across decades for skin colour is 66.8% (SD 32.4 pp).
-- **Publication frequency (`1–3` n=541 vs `4–13` n=52):** Only skin colour declines clearly between groups (72.5% vs 59.6%; mean publications 1.76 vs 2.26), and that difference is confounded with decade/annotator (28 of 52 frequently republished records belong to the 1860s). Other traits are flat or higher in the `4–13` group (e.g., eyes 25.9% vs 36.5%, mouth 11.6% vs 25.0%, face 37.3% vs 42.3%), and average notice length is higher (102.6 vs 84.5 words).
-- **Presence/absence (phi) correlations:** Across 13 coded variables (78 pairs), 85.9% have |r| < 0.20 (max |r| = 0.408 for nose–mouth). The 11 pairs with |r| ≥ 0.20 cluster within facial traits, stature–build (0.321), and shirt–trousers (0.361).
-- **Topics:** NMF separates police regulations (*casa, policía, reglamento*), republication notes (*comercio, repetir* + month names), the reward/contact formula (*dar, razón, imprenta, paradero, gratificación*), facial description (*ojo, cara, nariz, boca*), and clothing (*pantalón, azul, color, sombrero, camisa*). TC-W2V coherence peaks at k = 5 (0.7962).
+## Reproducing the Results
 
-## How to reproduce
+The pipeline was verified end-to-end with **Python 3.14.10** (kernel `python3`). Full execution completes in approximately 70–90 seconds on standard desktop hardware.
 
-Tested with Python 3.14.10 (the `python3` kernel, shown as "Python 3.14 (global)").
+### 1. Prerequisites
+
+- Python 3.14 (tested with 3.14.10; CSV outputs are identical under pandas 2.3.3 and 3.0.6).
+- Internet access on the first run to download the `spaCy` Spanish model and NLTK corpora (`stopwords`, `wordnet`, `omw-1.4`).
+- *(Optional)* Java and [MALLET](https://mimno.github.io/Mallet/) only if you wish to train the optional LDA model inside `topic-modeling-1.ipynb`.
+
+### 2. Environment Setup
+
+Create and activate an isolated virtual environment, install pinned dependencies, and download the Spanish language model:
+
+**Linux / macOS:**
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 python -m spacy download es_core_news_md
-python Notebooks/run_ipynb.py
 ```
 
-The notebooks download the NLTK `stopwords`, `wordnet` and `omw-1.4` corpora on first use, so that first run needs internet access. `run_ipynb.py` runs every notebook from the `Notebooks/` directory, because paths are relative (`../data`), and saves the outputs back into each notebook. To run a single notebook:
+**Windows (PowerShell):**
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+python -m spacy download es_core_news_md
+```
+
+### 3. Execute the Full Pipeline
+
+Run all eight notebooks in dependency order from the repository root:
 
 ```bash
-cd Notebooks && jupyter nbconvert --to notebook --execute --inplace procesamiento_inicial.ipynb
+python3 Notebooks/run_ipynb.py
 ```
 
-### Reproducibility notes
+The runner executes each notebook with working directory `Notebooks/` (so relative paths `../data` and `../figures` resolve properly), saves outputs back into each `.ipynb`, regenerates all derived CSVs and 300 DPI figures under `figures/`, and prints `[OK] All notebooks executed successfully.` before exiting with status code `0`.
 
-- Prior exports ran with pandas 3 string semantics (`dtype == "str"`), which caused the `dtype == "object"` cleaning guard to skip normalisation (lowercase, accent stripping, fuzzy merging) on most columns — leaving 1860s records (`cholitos_5.xlsx`) unmapped as `Desconocido`. That guard is now fixed to normalise both `object` and `str` columns (excluding `id_aviso`, `primera_fecha`, and `texto_original`), and macro-mapping dictionaries cover all valid non-null entries except 2 bare `"ojos"` strings.
-- Two accidental `id_aviso` collisions (`358` → `633` for *Peta*, `598` → `634` for *Felipe Rodriguez*) are resolved deterministically in `procesamiento_inicial.ipynb`, and three `1968` century typos in `df_fuentes.csv` are corrected to `1868`.
-- NMF, LSA, LDA and Word2Vec use fixed seeds, and file lists are sorted, so repeated runs produce identical outputs.
-- `Notebooks/valores_columnas.pdf` records its generation time, so it changes on every run.
+### 4. Execute a Single Notebook (Optional)
+
+```bash
+cd Notebooks
+jupyter nbconvert --to notebook --execute --inplace procesamiento_inicial.ipynb
+```
+
+Ensure upstream notebooks have already been run so required intermediate files (`data/df_avisos_cholitos.csv`, `data/lemmas_individual/`, `data/avisos-tfidf.pkl`) are present.
+
+### 5. Determinism and Reproducibility Notes
+
+| Component | Setting | Guarantee |
+|---|---|---|
+| Text cleaning & string semantics | `pd.options.future.infer_string = True`; normalises both `object` and `str` columns (excluding `id_aviso`, `primera_fecha`, `texto_original`) | Identical CSVs across pandas 2.3.3 and 3.0.6 |
+| ID collisions & date typos | `id_aviso` `358` → `633`, `598` → `634`; `/1968` → `/1868` in `df_fuentes.csv` | Deterministic integrity fixes applied on load |
+| Fuzzy merging tie-break | `value_counts(sort=False).sort_values(ascending=False, kind="stable")` | Order-invariant across pandas versions |
+| NMF (`k = 4…15` and `k = 10`) | `init="nndsvd"`, `random_state=340` | Exact reproducible factors and descriptors |
+| Word2Vec (TC-W2V coherence) | `sg=1`, `min_count=10`, `seed=1`, `workers=1` | Deterministic coherence curve (`k = 5`: `0.7962`) |
+| Comparative LSA / LDA (`k = 5`) | `LsiModel(random_seed=4)`, `LdaModel(random_state=0)` | Exact reproducible baseline topics |
+| Input file ordering | `sorted(glob.glob(...))` | OS-independent document order |
+
+`Notebooks/valores_columnas.pdf` embeds its generation timestamp and therefore changes bytes on every run.
 
 ## License
 
 This repository uses a dual open license (see [`LICENSE`](LICENSE)):
 
 - **Code** (`Notebooks/`, scripts): **MIT License**.
-- **Dataset & Documentation** (`data/`, `Propuesta de mapeo de columnas.pdf`, `README.md`): **Creative Commons Attribution 4.0 International (CC BY 4.0)** — https://creativecommons.org/licenses/by/4.0/.
+- **Dataset and documentation** (`data/`, `Propuesta de mapeo de columnas.pdf`, `README.md`, auxiliary READMEs, generated figures): **Creative Commons Attribution 4.0 International (CC BY 4.0)** — https://creativecommons.org/licenses/by/4.0/.
